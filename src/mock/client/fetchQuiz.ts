@@ -3,6 +3,7 @@ import { vi, type Mock } from "vitest";
 export const setupMockFetchQuiz = () => {
   globalThis.fetch = vi.fn(() =>
     Promise.resolve({
+      ok: true,
       json: () => {
         return Promise.resolve(mockFetchQuiz)
       },
@@ -13,6 +14,7 @@ export const setupMockFetchQuiz = () => {
 export const setupMockFetchEmptyQuiz = () => {
   globalThis.fetch = vi.fn(() =>
     Promise.resolve({
+      ok: true,
       json: () => {
         return Promise.resolve({
           "response_code": 0,
@@ -26,6 +28,7 @@ export const setupMockFetchEmptyQuiz = () => {
 export const setupMockFailedFetchQuiz = () => {
   globalThis.fetch = vi.fn(() =>
     Promise.resolve({
+      ok: true,
       json: () => {
         return Promise.resolve({
           "response_code": 5,

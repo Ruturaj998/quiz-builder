@@ -17,5 +17,6 @@ export default defineConfig([
       "react/react-in-jsx-scope": "off",
     },
   },
-  globalIgnores(["vite.config.js"])
+  { settings: { react: { version: "detect" } } },
+  globalIgnores(["dist/**", "coverage/**", "src/routeTree.gen.ts", "vite.config.js"])
 ]);

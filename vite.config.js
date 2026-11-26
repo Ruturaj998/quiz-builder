@@ -16,7 +16,6 @@ export default defineConfig({
       ignoreEmptyLines: true,
       exclude: [
         'src/main.tsx',
-        'src/reportWebVitals.ts',
         'src/routeTree.gen.ts',
         'src/routes/__root.tsx',
         'vite.config.js',

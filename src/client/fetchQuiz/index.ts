@@ -15,6 +15,7 @@ export const fetchQuiz = async (params: TFetchQuizParams) => {
       method: "GET",
     });
 
+    if (!res.ok) throw new Error('Trivia API returned an error');
     const json = await res.json();
 
     return json as TFetchQuizResponse;

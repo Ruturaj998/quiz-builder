@@ -1,7 +1,4 @@
-import { DIFFICULTY_OPTIONS, TYPE_OPTIONS } from "@/constants/options";
-import { mockFetchQuizCategory, setupMockFailedFetchQuizCategory, setupMockFetchQuizCategory } from "@/mock/client/fetchQuizCategory";
 import { HomePage } from "@/routes";
-import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { useNavigate } from "@tanstack/react-router";
 import { fireEvent, render, screen } from "@testing-library/react";
 import { act } from "react";
@@ -15,11 +12,6 @@ vi.mock('@tanstack/react-router', () => ({
   createFileRoute: vi.fn().mockReturnValue(vi.fn()),
 }))
 
-const queryClient = new QueryClient({});
-const QueryClientWrapper = ({ children }: { children: React.ReactNode }) => (
-  <QueryClientProvider client={queryClient}>{children}</QueryClientProvider>
-);
-
 describe("QuizPage test", () => {
   beforeEach(() => {
     vi.clearAllMocks();
@@ -27,100 +19,44 @@ describe("QuizPage test", () => {
     (useNavigate as Mock).mockReturnValue(mockNavigate)
   });
 
-  it("renders pages correctly if fetchQuizCategory success", async () => {
-    setupMockFetchQuizCategory();
-    render(<HomePage />, { wrapper: QueryClientWrapper });
-
-    expect(screen.getByText("Open Trivia DB Quiz")).toBeDefined();
-    expect(screen.getByText("Select Difficulty")).toBeDefined();
-
-    DIFFICULTY_OPTIONS.map((option) => {
-      expect(screen.getByText(option.label)).toBeDefined()
-    })
-
-    expect(screen.getByText("Number of Questions")).toBeDefined();
-
-    expect(screen.getByText("Select Category")).toBeDefined();
-    expect(screen.getByText('Loading categories...')).toBeDefined()
-
-    await vi.waitFor(() => {
-      expect(screen.getByText('All Categories')).toBeDefined()
-      mockFetchQuizCategory.trivia_categories.map((category) => {
-        expect(screen.getByText(category.name)).toBeDefined();
-      })
-    })
-
-    expect(screen.getByText("Select Question Type")).toBeDefined();
-    TYPE_OPTIONS.map((option) => {
-      expect(screen.getByText(option.label)).toBeDefined()
-    })
-  });
-
-  it("renders pages correctly if fetchQuizCategory failed", async () => {
-    setupMockFailedFetchQuizCategory();
-    render(<HomePage />, { wrapper: QueryClientWrapper });
-
-    expect(screen.getByText("Open Trivia DB Quiz")).toBeDefined();
-    expect(screen.getByText("Select Difficulty")).toBeDefined();
-
-    DIFFICULTY_OPTIONS.map((option) => {
-      expect(screen.getByText(option.label)).toBeDefined()
-    })
-
-    expect(screen.getByText("Number of Questions")).toBeDefined();
-    expect(screen.getByText("Select Category")).toBeDefined();
-    expect(screen.getByText('All Categories')).toBeDefined()
-
-    expect(screen.getByText("Select Question Type")).toBeDefined();
-    TYPE_OPTIONS.map((option) => {
-      expect(screen.getByText(option.label)).toBeDefined()
-    })
-  });
-
-  it("disables the Start Quiz button when configuration is not filled", () => {
-    setupMockFetchQuizCategory();
-    render(<HomePage />, { wrapper: QueryClientWrapper });
-    expect(screen.getByRole("button", { name: /Start Quiz/i }).hasAttribute('disabled')).toBe(true);
-  });
-
-  it("enables the Start Quiz button if all configuration is filled", async () => {
-    setupMockFetchQuizCategory();
-    render(<HomePage />, { wrapper: QueryClientWrapper });
-
-
-    await vi.waitFor(() => {
-      mockFetchQuizCategory.trivia_categories.forEach((category) => {
-        expect(screen.getByText(category.name)).toBeDefined();
-      });
+  it("saves custom questions and opens a custom round", async () => {
+    const storage = new Map<string, string>();
+    Object.defineProperty(window, 'localStorage', {
+      configurable: true,
+      value: {
+        getItem: (key: string) => storage.get(key) ?? null,
+        setItem: (key: string, value: string) => storage.set(key, value),
+        removeItem: (key: string) => storage.delete(key),
+      },
     });
+    render(<HomePage />);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: 'What is 2 + 2?' } });
+    ['3', '4', '5', '6'].forEach((value, index) => {
+      fireEvent.change(screen.getByRole('textbox', { name: 'Answer ' + (index + 1) }), { target: { value } });
+    });
+    fireEvent.click(screen.getByRole('radio', { name: 'Mark answer 2 correct' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add question' }));
+    expect(JSON.parse(window.localStorage.getItem('quiz-builder.library') ?? '[]')[0].questions).toEqual([
+      { question: 'What is 2 + 2?', options: ['3', '4', '5', '6'], correct: 1 },
+    ]);
+    fireEvent.change(screen.getByRole('textbox', { name: 'Question' }), { target: { value: 'The Moon is a planet.' } });
+    fireEvent.change(screen.getByRole('combobox', { name: 'Question type' }), { target: { value: 'boolean' } });
+    fireEvent.click(screen.getByRole('radio', { name: 'Mark False correct' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Add question' }));
+    fireEvent.click(screen.getAllByRole('button', { name: 'Move up' })[1]);
+    expect(JSON.parse(window.localStorage.getItem('quiz-builder.library') ?? '[]')[0].questions[0]).toEqual({
+      question: 'The Moon is a planet.', options: ['True', 'False'], correct: 1,
+    });
+    fireEvent.click(screen.getByRole('button', { name: 'Start Quiz' }));
+    expect(mockNavigate).toHaveBeenCalledWith({ to: '/quiz', search: { custom: true, quizId: 'default' } });
+    window.localStorage.removeItem('quiz-builder.library');
+    await act(async () => {});
+  });
 
-    const categorySelected = mockFetchQuizCategory.trivia_categories[1].id
-
-    const numberInput = screen.getByPlaceholderText('Number of Questions');
-    const easyButton = screen.getByText('Easy');
-    const multipleOptionButton = screen.getByText('Multiple Options');
-    const categorySelect = screen.getByRole('combobox');
-    const startQuizButton = screen.getByRole("button", { name: "Start Quiz" })
-
-    act(() => {
-      fireEvent.change(categorySelect, { target: { value: categorySelected } });
-
-      fireEvent.change(numberInput, { target: { value: '15' } });
-      fireEvent.click(easyButton);
-      fireEvent.click(multipleOptionButton);
-    })
-
-    expect(startQuizButton.hasAttribute('disabled')).toBe(false);
-
-    fireEvent.click(startQuizButton)
-    expect(mockNavigate).toBeCalledWith({
-      to: '/quiz',
-      search: {
-        amount: 15,
-        category: categorySelected.toString(),
-        difficulty: 'easy',
-        type: 'multiple'
-      }
-    })
+  it("opens directly in the builder and requires a saved question to start", () => {
+    render(<HomePage />);
+    expect(screen.getByRole("heading", { name: "Quiz Builder" })).toBeDefined();
+    expect(screen.queryByRole("button", { name: "Standard Quiz" })).toBeNull();
+    expect(screen.getByRole("button", { name: "Start Quiz" }).hasAttribute("disabled")).toBe(true);
   });
 });

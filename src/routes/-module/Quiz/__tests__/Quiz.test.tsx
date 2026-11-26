@@ -28,6 +28,7 @@ vi.mock('@tanstack/react-router', () => ({
 vi.mock('tone', () => {
   return {
     ...vi.importActual('tone'), // Retain other Tone.js functionalities (optional)
+    start: vi.fn().mockResolvedValue(undefined),
     Synth: vi.fn().mockImplementation(() => ({
       toDestination: vi.fn().mockReturnValue({
         triggerAttackRelease: mockTriggerAttackRelease,
@@ -43,6 +44,7 @@ const QueryClientWrapper = ({ children }: { children: React.ReactNode }) => (
 
 describe('QuizPage test', () => {
   beforeEach(() => {
+    queryClient.clear();
     vi.clearAllMocks();
     (useNavigate as Mock).mockReturnValue(mockNavigate);
 
@@ -60,6 +62,31 @@ describe('QuizPage test', () => {
         clear: vi.fn(),
       },
     });
+  });
+
+  it('runs saved custom questions without fetching and replays the round', () => {
+    (useSearch as Mock).mockReturnValue({ custom: true });
+    (window.localStorage.getItem as Mock).mockImplementation((key) =>
+      key === 'soundEnabled' ? 'false' : JSON.stringify([
+        { question: 'Which symbol is < ?', options: ['&', '<', '>', '='], correct: 1 },
+      ])
+    );
+    const fetchMock = vi.fn();
+    vi.stubGlobal('fetch', fetchMock);
+    try {
+      render(<QuizPage />, { wrapper: QueryClientWrapper });
+      expect(screen.getByTestId('icon-sound-disabled')).toBeDefined();
+      expect(screen.getByRole('heading', { name: 'Which symbol is < ?' })).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: '<' }));
+      expect(screen.getByText('Correct!')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+      expect(screen.getByText('1 / 1')).toBeDefined();
+      fireEvent.click(screen.getByRole('button', { name: 'Play again' }));
+      expect(screen.getByText('Question 1 of 1')).toBeDefined();
+      expect(fetchMock).not.toHaveBeenCalled();
+    } finally {
+      vi.unstubAllGlobals();
+    }
   });
 
   it('renders pages correctly if fetchQuiz success with quiz not empty', async () => {
@@ -96,7 +123,7 @@ describe('QuizPage test', () => {
       expect(screen.getByText(`Not Found!`)).toBeDefined();
       expect(
         screen.getByText(
-          `Sorry, the quiz with the option you selected doesn't exist, please go back to the selection page`
+          `No questions match these settings. Try a different difficulty, question type, or number of questions.`
         )
       ).toBeDefined();
     });
@@ -114,7 +141,7 @@ describe('QuizPage test', () => {
       expect(screen.getByText(`Error!`)).toBeDefined();
       expect(
         screen.getByText(
-          `Sorry, it seems like there is an error when the quiz is fetching, please kindly retry or go back to the selection page`
+          `Could not load questions. Check your connection or wait a few seconds before retrying.`
         )
       ).toBeDefined();
     });
@@ -137,9 +164,7 @@ describe('QuizPage test', () => {
   it('should trigger the right action on select option', async () => {
     const question = mockFetchQuiz.results;
 
-    vi.useFakeTimers({ shouldAdvanceTime: true });
-
-    const clickAndAdvanceTime = (index: number, key: 'correct_answer' | 'incorrect_answers', playSound: boolean) => {
+    const selectAndContinue = async (index: number, key: 'correct_answer' | 'incorrect_answers', playSound: boolean) => {
       const correctSound = ['C5', '8n'];
       const incorrectSound = ['C4', '8n'];
 
@@ -153,11 +178,11 @@ describe('QuizPage test', () => {
       ).toBeDefined();
 
       if (playSound)
-        expect(mockTriggerAttackRelease).toHaveBeenCalledWith(
+        await waitFor(() => expect(mockTriggerAttackRelease).toHaveBeenCalledWith(
           ...[...(key === 'correct_answer' ? correctSound : incorrectSound)]
-        );
+        ));
 
-      vi.advanceTimersByTime(1000);
+      fireEvent.click(screen.getByRole('button', { name: index === 4 ? 'See results' : 'Next question' }));
     };
 
     setupMockFetchQuiz();
@@ -171,31 +196,36 @@ describe('QuizPage test', () => {
 
     await waitFor(() => expect(screen.getByText('Question 1 of 5')).toBeDefined());
     fireEvent.click(toggleSoundButton);
-    clickAndAdvanceTime(0, 'correct_answer', true);
+    await selectAndContinue(0, 'correct_answer', true);
 
     await waitFor(() => expect(screen.getByText('Question 2 of 5')).toBeDefined());
-    clickAndAdvanceTime(1, 'incorrect_answers', true);
+    await selectAndContinue(1, 'incorrect_answers', true);
 
     await waitFor(() => expect(screen.getByText('Question 3 of 5')).toBeDefined());
     fireEvent.click(toggleSoundButton);
-    clickAndAdvanceTime(2, 'correct_answer', false);
+    await selectAndContinue(2, 'correct_answer', false);
 
     await waitFor(() => expect(screen.getByText('Question 4 of 5')).toBeDefined());
-    clickAndAdvanceTime(3, 'incorrect_answers', true);
+    await selectAndContinue(3, 'incorrect_answers', true);
 
     // Answer fourth question
     await waitFor(() => expect(screen.getByText('Question 5 of 5')).toBeDefined());
     fireEvent.click(toggleSoundButton);
-    clickAndAdvanceTime(4, 'correct_answer', false);
+    await selectAndContinue(4, 'correct_answer', false);
 
-    // Ensure final actions or re-renders are complete
-    fireEvent.click(toggleSoundButton);
     await waitFor(() => expect(screen.queryByTestId('icon-correct-answer')).toBeNull());
     expect(screen.getByText('Quiz Completed!')).toBeDefined();
 
-    expect(mockTriggerAttackRelease).toHaveBeenCalledWith('C5', '4n');
-
+    expect(screen.getByRole('heading', { name: 'Answer review' })).toBeDefined();
+    expect(screen.getByText('Correct answer: MAN')).toBeDefined();
     expect(screen.getByText('3 / 5')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'Retry wrong answers' }));
+    expect(screen.getByText('Question 1 of 2')).toBeDefined();
+    fireEvent.click(screen.getByRole('button', { name: 'MAN' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Next question' }));
+    fireEvent.click(screen.getByRole('button', { name: 'Plato' }));
+    fireEvent.click(screen.getByRole('button', { name: 'See results' }));
+    expect(screen.getByText('1 / 2')).toBeDefined();
 
     const finishButton = screen.getByTestId('button-finish-quiz');
     fireEvent.click(finishButton);

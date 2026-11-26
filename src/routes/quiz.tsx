@@ -10,7 +10,7 @@ import { useQuizPage } from './-module/Quiz/useQuizPage';
 
 export const Route = createFileRoute('/quiz')({
   component: QuizPage,
-  validateSearch: (search: TFetchQuizParams) => search,
+  validateSearch: (search: TFetchQuizParams & { custom?: boolean; quizId?: string }) => search,
 });
 
 export function QuizPage() {
@@ -23,17 +23,24 @@ export function QuizPage() {
     isQuizLoading,
     isQuizError,
     handleFinishQuiz,
+    handlePlayAgain,
+    handleRetryWrong,
     handleToggleSound,
     handleRefetchQuiz,
   } = hooks;
 
-  console.log(quizResponseStatus, quizStatus);
+
+  const noQuestions = quizResponseStatus === ResponseStatus.NotFound ||
+    (quizResponseStatus === ResponseStatus.Success && !normalizeQuiz?.length);
+  const failed = isQuizError || (!noQuestions && quizResponseStatus !== ResponseStatus.Success);
 
   return (
-    <div className="bg-white rounded-xl shadow-2xl w-full max-w-md p-6 text-center relative">
+    <div className="bg-white rounded-xl shadow-2xl w-full max-w-xl p-6 text-center relative">
       <div className="absolute top-4 right-4">
         <button
           onClick={handleToggleSound}
+          aria-label="Quiz sound"
+          aria-pressed={isSoundEnabled}
           className="p-2 rounded-full hover:bg-indigo-100 transition"
           data-testid="button-toggle-sound"
         >
@@ -51,16 +58,19 @@ export function QuizPage() {
         </div>
       ) : (
         <>
-          {(quizResponseStatus === ResponseStatus.NotFound || normalizeQuiz?.length === 0) && <QuizNotFound />}
-          {(quizResponseStatus === ResponseStatus.Error || isQuizError) && (
+          {noQuestions && <QuizNotFound custom={hooks.custom} />}
+          {failed && (
             <QuizError handleRefetchQuiz={handleRefetchQuiz} />
           )}
-          {quizResponseStatus === ResponseStatus.Success && (
+          {quizResponseStatus === ResponseStatus.Success && !!normalizeQuiz?.length && (
             <>
               {quizStatus.isFinished ? (
                 <FinishedView
                   score={quizStatus?.score}
-                  totalQuestion={normalizeQuiz?.length ?? 0}
+                  questions={normalizeQuiz}
+                  answers={quizStatus.answers}
+                  handlePlayAgain={handlePlayAgain}
+                  handleRetryWrong={handleRetryWrong}
                   handleFinishQuiz={handleFinishQuiz}
                 />
               ) : (

@@ -1,26 +1,18 @@
 import { createFileRoute } from "@tanstack/react-router";
-import QuizConfiguration from "./-module/Home/components/QuizConfiguration";
-import { useHomePage } from "./-module/Home/useHomePage";
+import { Layers3 } from "lucide-react";
+import CustomQuiz from "./-module/Home/components/CustomQuiz";
 
-export const Route = createFileRoute("/")({
-  component: HomePage,
-});
+export const Route = createFileRoute("/")({ component: HomePage });
 
 export function HomePage() {
-  const { quizConfiguration, isSubmitButtonEnabled, handleUpdateConfiguration, handleStartQuiz } = useHomePage()
-
   return (
-    <div className="bg-white rounded-xl shadow-2xl w-full max-w-xl p-6 space-y-6">
-      <h1 className="text-3xl font-bold text-indigo-800 text-center">Open Trivia DB Quiz</h1>
-      <QuizConfiguration quizConfiguration={quizConfiguration} handleUpdateConfiguration={handleUpdateConfiguration} />
-      <button
-        disabled={!isSubmitButtonEnabled}
-        onClick={handleStartQuiz}
-        className="w-full bg-green-500 text-white py-2 rounded-lg hover:bg-green-600 transition font-semibold disabled:opacity-50 disabled:cursor-not-allowed"
-      >
-        Start Quiz
-      </button>
-    </div>
+    <main className="my-auto w-full max-w-6xl overflow-hidden rounded-3xl border border-slate-200 bg-slate-50 shadow-xl">
+      <header className="flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 bg-white px-5 py-4 sm:px-8">
+        <h1 className="flex items-center gap-2 text-lg font-bold text-slate-900">
+          <Layers3 aria-hidden="true" className="text-indigo-600" size={22} /> Quiz Builder
+        </h1>
+      </header>
+      <CustomQuiz />
+    </main>
   );
-};
-
+}

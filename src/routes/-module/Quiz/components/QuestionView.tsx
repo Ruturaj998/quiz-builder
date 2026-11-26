@@ -8,6 +8,7 @@ export const QuestionView = ({
   normalizeQuiz,
   currentQuestion,
   handleAnswerClick,
+  handleNextQuestion,
   getAnswerStatus,
 }: ReturnType<typeof useQuizPage>) => {
   return (
@@ -22,19 +23,19 @@ export const QuestionView = ({
         </h2>
       </div>
 
+      <progress aria-label="Quiz progress" max={normalizeQuiz?.length ?? 1} value={quizStatus.currentQuestion + 1} className="mb-4 w-full accent-indigo-700" />
       <div className="space-y-4">
         {currentQuestion?.answer.map((option, index) => (
           <button
             key={index}
             onClick={() => quizStatus.selectedAnswer === null && handleAnswerClick(option)}
             className={`w-full py-3 rounded-lg text-lg font-medium transition
-                  ${quizStatus.selectedAnswer === null ? 'bg-indigo-100 hover:bg-indigo-200 text-indigo-800' : ''}
                   ${
                     getAnswerStatus(option) === QuizStatus.Correct
                       ? 'bg-green-500 text-white'
                       : getAnswerStatus(option) === QuizStatus.Incorrect
                         ? 'bg-red-500 text-white'
-                        : ''
+                        : quizStatus.selectedAnswer === null ? 'bg-indigo-100 hover:bg-indigo-200 text-indigo-800' : 'bg-slate-100 text-slate-700'
                   }`}
             disabled={quizStatus.selectedAnswer !== null}
           >
@@ -48,6 +49,12 @@ export const QuestionView = ({
           </button>
         ))}
       </div>
+      {quizStatus.selectedAnswer !== null && <div className="mt-5 space-y-3">
+        <p role="status">{quizStatus.selectedAnswer === currentQuestion?.correct_answer ? "Correct!" : "Correct answer: " + decodeHtmlEntities(currentQuestion?.correct_answer ?? "")}</p>
+        <button onClick={handleNextQuestion} className="w-full rounded-lg bg-indigo-700 py-3 font-semibold text-white">
+          {quizStatus.currentQuestion + 1 === normalizeQuiz?.length ? "See results" : "Next question"}
+        </button>
+      </div>}
     </>
   );
 };
